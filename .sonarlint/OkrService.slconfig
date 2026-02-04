@@ -1,0 +1,12 @@
+{
+  "ServerUri": "https://sonar.unlockokr.com/",
+  "Organization": null,
+  "ProjectKey": "okr-service-dev",
+  "ProjectName": "okr-service-dev",
+  "Profiles": {
+    "CSharp": {
+      "ProfileKey": "AYT-gzYvJHPvxVHWA7bh",
+      "ProfileTimestamp": "2022-12-11T00:08:42Z"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+apiVersion : apps/v1
+kind: Deployment
+metadata:
+  name: okrservice 
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: okrservice
+  template:
+    metadata:
+      labels:
+        app: okrservice 
+    spec:
+      containers:
+        - name: okrservice 
+          image: unlockokrregistryqa.azurecr.io/okrservice
+          ports:
+          - containerPort: 80
+          resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                cpu: 210m
+                memory: 300Mi
+          env:
+          - name: "ASPNETCORE_ENVIRONMENT"
+            value: "QA"
+          - name: "ASPNETCORE_FORWARDEDHEADERS_ENABLED"
+            value: "true"

@@ -1,0 +1,96 @@
+trigger:
+- main
+
+resources:
+- repo: self
+
+variables:
+ - group: unlockokr-prod
+ - group: unlockokr-shared
+ - name: dockerRegistryServiceConnection
+   value: '0557f105-ce82-48b8-9477-27d918ce838a'
+ - name: imageRepository
+   value: 'okrservice'
+ - name: containerRegistry
+   value: 'unlockokrregistryprod.azurecr.io'
+ - name: dockerfilePath
+   value: '**/Dockerfile'
+ - name: tag
+   value: '$(Build.BuildId)'
+ - name: imagePullSecret
+   value: 'unlockokrregistryprod10804a4b-auth'
+ - name: vmImageName
+   value: 'ubuntu-latest'
+
+stages:
+- stage: Build
+  displayName: Build stage
+  jobs:
+  - job: Build
+    displayName: Build
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - script: |
+       sed -i 's/RESOURCEGROUOP/$(RESOURCEGROUOP)/g' ./Dockerfile
+       echo $BUILD_DEFINITIONNAME
+      displayName: 'Replace envoriment name in Docker file'
+    - task: UseDotNet@2
+      inputs:
+        packageType: 'sdk'
+        version: '7.x'
+        includePreviewVersions: true
+
+
+    - task: DotNetCoreCLI@2
+      inputs:
+       command: 'build'
+       projects: '**/*.csproj'
+    
+
+    - task: Docker@2
+      displayName: Build and push an image to container registry
+      inputs:
+        command: buildAndPush
+        repository: $(imageRepository)
+        dockerfile: $(dockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+
+    - upload: manifests
+      artifact: manifests
+
+- stage: Deploy
+  displayName: Deploy stage
+  dependsOn: Build
+
+  jobs:
+  - deployment: Deploy
+    displayName: Deploy
+    pool:
+      vmImage: $(vmImageName)
+    environment: 'OkrReportService-2045.unlockokr-api-prod'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: KubernetesManifest@0
+            displayName: Create imagePullSecret
+            inputs:
+              action: createSecret
+              secretName: $(imagePullSecret)
+              dockerRegistryEndpoint: $(dockerRegistryServiceConnection)
+
+          - task: KubernetesManifest@0
+            displayName: Deploy to Kubernetes cluster
+            inputs:
+              action: deploy
+              manifests: |
+                $(Pipeline.Workspace)/manifests/prod-deployment.yml
+                $(Pipeline.Workspace)/manifests/prod-service.yml
+              imagePullSecrets: |
+                $(imagePullSecret)
+              containers: |
+                $(containerRegistry)/$(imageRepository):$(tag)
+
